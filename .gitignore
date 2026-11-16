@@ -1,20 +1,73 @@
+# Dependencies
 node_modules/
 dist/
 build/
 coverage/
+
+# Python virtual environments & packages
 .venv/
+venv/
+env/
+ENV/
+
+# Python bytecode & cache
 __pycache__/
-*.pyc
-*.log
-.DS_Store
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Environment files & Secrets (CRITICAL for security)
 .env
 .env.*
+*.env
 !.env.example
 *.pem
 *.key
 *.cert
+*.crt
 *.secret
 *.token
+credentials.json
+client_secret*.json
+id_rsa*
+id_ed25519*
+
+# Sensitive cloud & agent directories
+.aws/
+.azure/
+.gcloud/
+.agents/
+.codex/
+
+# Runtime, logs, local state, scratch files
+*.log
 backend/.local/
 demo/.runtime/
+perf/*.json
+test.py
+test_attack.py
+*.tmp
+*.temp
+*.swp
+*.swo
+
+# Evaluation & hidden test outputs
+eval_test/
+
+# Database files
+*.sqlite
+*.sqlite3
+*.db
+
+# Operating System & IDE
+.DS_Store
+Thumbs.db
 .idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

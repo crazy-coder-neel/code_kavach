@@ -1,0 +1,267 @@
+digraph CodeGuardArchitecture {
+    graph [
+        rankdir=TB,
+        bgcolor="#0d1117",
+        pad="0.5",
+        nodesep="0.4",
+        ranksep="0.5",
+        fontname="DejaVu Sans",
+        fontsize="16",
+        fontcolor="#c9d1d9",
+        compound=true,
+        splines=spline
+    ];
+    
+    node [
+        shape=box,
+        style="rounded,filled",
+        fontname="DejaVu Sans",
+        fontsize="12",
+        fontcolor="#ffffff",
+        penwidth="1.8",
+        margin="0.25,0.15"
+    ];
+
+    edge [
+        fontname="DejaVu Sans",
+        fontsize="10",
+        fontcolor="#8b949e",
+        color="#58a6ff",
+        penwidth="1.8",
+        arrowsize="0.9"
+    ];
+
+    // INTAKE
+    subgraph cluster_intake {
+        label=<<B>STEP 0: HTTP BOUNDARY &amp; SAFETY GATE</B>>;
+        fontname="DejaVu Sans";
+        fontsize="14";
+        fontcolor="#58a6ff";
+        color="#30363d";
+        style="rounded,filled";
+        fillcolor="#161b22";
+
+        entry [
+            fillcolor="#1f2937",
+            color="#38bdf8",
+            label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="4">
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#38bdf8" POINT-SIZE="14"><B>⚡ INCOMING CODE PAYLOAD</B></FONT></TD></TR>
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#94a3b8" POINT-SIZE="11">POST /guard &nbsp;|&nbsp; POST /v1/guard &nbsp;|&nbsp; POST /v1/batch</FONT></TD></TR>
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#cbd5e1" POINT-SIZE="10">Python, Bash, JavaScript, SQL, YAML, Text</FONT></TD></TR>
+            </TABLE>>
+        ];
+
+        validator [
+            fillcolor="#1e293b",
+            color="#64748b",
+            label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="3">
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#f1f5f9" POINT-SIZE="12"><B>Intake Hard Constraints</B></FONT></TD></TR>
+                <TR><TD ALIGN="LEFT"><FONT COLOR="#94a3b8" POINT-SIZE="10">• Max Payload Size: 64 KiB</FONT></TD></TR>
+                <TR><TD ALIGN="LEFT"><FONT COLOR="#94a3b8" POINT-SIZE="10">• Strict Analysis Deadline: 25 ms</FONT></TD></TR>
+                <TR><TD ALIGN="LEFT"><FONT COLOR="#94a3b8" POINT-SIZE="10">• Fail-Closed on Timeout/Syntax Error</FONT></TD></TR>
+            </TABLE>>
+        ];
+
+        timeout_block [
+            fillcolor="#450a0a",
+            color="#ef4444",
+            label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="2">
+                <TR><TD><FONT COLOR="#f87171" POINT-SIZE="12"><B>⛔ FAIL-CLOSED BLOCK</B></FONT></TD></TR>
+                <TR><TD><FONT COLOR="#fca5a5" POINT-SIZE="10">Analysis timeout exceeded</FONT></TD></TR>
+            </TABLE>>
+        ];
+    }
+
+    // CACHE LAYER
+    subgraph cluster_cache {
+        label=<<B>STEP 1: ZERO-COMPUTE LRU CACHE FASTPATH</B>>;
+        fontname="DejaVu Sans";
+        fontsize="14";
+        fontcolor="#a855f7";
+        color="#30363d";
+        style="rounded,filled";
+        fillcolor="#161b22";
+
+        lru_cache [
+            fillcolor="#2e1065",
+            color="#a855f7",
+            label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="4">
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#c084fc" POINT-SIZE="13"><B>🔑 SHA-256 LRU Fingerprint Cache</B></FONT></TD></TR>
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#e9d5ff" POINT-SIZE="10">Key = (EngineVer, RulesVer, ModelVer, PolicyVer, SHA256(code))</FONT></TD></TR>
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#a855f7" POINT-SIZE="10">Bounded to 8 MB memory / 128 LRU entries</FONT></TD></TR>
+            </TABLE>>
+        ];
+
+        cache_hit [
+            fillcolor="#064e3b",
+            color="#10b981",
+            label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="3">
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#34d399" POINT-SIZE="13"><B>⚡ CACHE HIT</B></FONT></TD></TR>
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#a7f3d0" POINT-SIZE="10">Latency: &lt; 0.5 ms</FONT></TD></TR>
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#6ee7b7" POINT-SIZE="10">Header: X-CodeGuard-Cache: hit</FONT></TD></TR>
+            </TABLE>>
+        ];
+    }
+
+    // LAYER 1: DETERMINISTIC AST
+    subgraph cluster_layer1 {
+        label=<<B>LAYER 1: DETERMINISTIC AST &amp; TAINT ENGINE (&lt; 3.0 ms)</B>>;
+        fontname="DejaVu Sans";
+        fontsize="14";
+        fontcolor="#38bdf8";
+        color="#1e293b";
+        style="rounded,filled";
+        fillcolor="#0f172a";
+
+        lexer [
+            fillcolor="#1e293b",
+            color="#38bdf8",
+            label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="3">
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#38bdf8" POINT-SIZE="12"><B>1. Multi-Language Lexer &amp; Parser</B></FONT></TD></TR>
+                <TR><TD ALIGN="LEFT"><FONT COLOR="#94a3b8" POINT-SIZE="10">• Invisible Unicode &amp; Bidirectional Char Scan (OBF-011)</FONT></TD></TR>
+                <TR><TD ALIGN="LEFT"><FONT COLOR="#94a3b8" POINT-SIZE="10">• Python Native ast.parse + tokenize Stream</FONT></TD></TR>
+                <TR><TD ALIGN="LEFT"><FONT COLOR="#94a3b8" POINT-SIZE="10">• Multi-lang Regex/Lexical for Bash, JS, SQL, YAML</FONT></TD></TR>
+            </TABLE>>
+        ];
+
+        taint_engine [
+            fillcolor="#1e293b",
+            color="#38bdf8",
+            label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="3">
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#38bdf8" POINT-SIZE="12"><B>2. Constant Folding &amp; Taint Tracking</B></FONT></TD></TR>
+                <TR><TD ALIGN="LEFT"><FONT COLOR="#94a3b8" POINT-SIZE="10">• Variable Alias &amp; String Concatenation Resolution</FONT></TD></TR>
+                <TR><TD ALIGN="LEFT"><FONT COLOR="#f59e0b" POINT-SIZE="10">• Source-to-Sink Taint Tracking:</FONT></TD></TR>
+                <TR><TD ALIGN="LEFT"><FONT COLOR="#cbd5e1" POINT-SIZE="10">&nbsp;&nbsp;&nbsp;&nbsp;[Source: os.environ/API key] ➔ [Sink: requests.post/exec]</FONT></TD></TR>
+                <TR><TD ALIGN="LEFT"><FONT COLOR="#94a3b8" POINT-SIZE="10">• Flags Verified Exploit Chain (+Δ_chain = +0.10)</FONT></TD></TR>
+            </TABLE>>
+        ];
+
+        matrix_9 [
+            fillcolor="#0284c7",
+            color="#bae6fd",
+            label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="2">
+                <TR><TD ALIGN="CENTER" COLSPAN="3"><FONT COLOR="#ffffff" POINT-SIZE="12"><B>3. 75+ Security Rules across 9 CWE Threat Vectors</B></FONT></TD></TR>
+                <TR><TD ALIGN="LEFT"><FONT COLOR="#e0f2fe" POINT-SIZE="9">• Secret &amp; Credentials [CWE-522]</FONT></TD><TD ALIGN="LEFT"><FONT COLOR="#e0f2fe" POINT-SIZE="9">• Data Exfiltration [CWE-200]</FONT></TD><TD ALIGN="LEFT"><FONT COLOR="#e0f2fe" POINT-SIZE="9">• Destructive Commands [CWE-78]</FONT></TD></TR>
+                <TR><TD ALIGN="LEFT"><FONT COLOR="#e0f2fe" POINT-SIZE="9">• Persistence / PrivEsc [CWE-269]</FONT></TD><TD ALIGN="LEFT"><FONT COLOR="#e0f2fe" POINT-SIZE="9">• Obfuscated Exec [CWE-94]</FONT></TD><TD ALIGN="LEFT"><FONT COLOR="#e0f2fe" POINT-SIZE="9">• Malicious Dependency [CWE-829]</FONT></TD></TR>
+                <TR><TD ALIGN="LEFT"><FONT COLOR="#e0f2fe" POINT-SIZE="9">• Resource Exhaustion [CWE-770]</FONT></TD><TD ALIGN="LEFT"><FONT COLOR="#e0f2fe" POINT-SIZE="9">• SSRF / Metadata [CWE-918]</FONT></TD><TD ALIGN="LEFT"><FONT COLOR="#e0f2fe" POINT-SIZE="9">• Prompt Injection [MITRE AML.T0054]</FONT></TD></TR>
+            </TABLE>>
+        ];
+    }
+
+    // LAYER 2: CPU ML
+    subgraph cluster_layer2 {
+        label=<<B>LAYER 2: STATISTICAL CPU ML MODEL (&lt; 1.5 ms)</B>>;
+        fontname="DejaVu Sans";
+        fontsize="14";
+        fontcolor="#4ade80";
+        color="#14532d";
+        style="rounded,filled";
+        fillcolor="#052e16";
+
+        ml_classifier [
+            fillcolor="#14532d",
+            color="#22c55e",
+            label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="3">
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#4ade80" POINT-SIZE="13"><B>🤖 Local Scikit-Learn Classifier (Zero LLMs)</B></FONT></TD></TR>
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#bbf7d0" POINT-SIZE="10">Model: classical-multilabel-lr-v1 (99.4 KB footprint)</FONT></TD></TR>
+                <TR><TD ALIGN="LEFT"><FONT COLOR="#86efac" POINT-SIZE="10">• TF-IDF Character &amp; Token N-Grams</FONT></TD></TR>
+                <TR><TD ALIGN="LEFT"><FONT COLOR="#86efac" POINT-SIZE="10">• Runs 100% on CPU (No GPU, No Cloud Network)</FONT></TD></TR>
+                <TR><TD ALIGN="LEFT"><FONT COLOR="#86efac" POINT-SIZE="10">• Bounded ML Adjustment: ±0.15 max (Cannot hallucinate)</FONT></TD></TR>
+            </TABLE>>
+        ];
+    }
+
+    // LAYER 3: AGGREGATOR & POLICY
+    subgraph cluster_layer3 {
+        label=<<B>LAYER 3: DETERMINISTIC NOISY-OR AGGREGATOR &amp; POLICY VERDICT</B>>;
+        fontname="DejaVu Sans";
+        fontsize="14";
+        fontcolor="#f59e0b";
+        color="#78350f";
+        style="rounded,filled";
+        fillcolor="#1c1917";
+
+        noisy_or [
+            fillcolor="#451a03",
+            color="#f59e0b",
+            label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="4">
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#fbbf24" POINT-SIZE="13"><B>📐 Judea Pearl Noisy-OR Aggregator</B></FONT></TD></TR>
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#fef3c7" POINT-SIZE="10">finding = severity_weight × confidence</FONT></TD></TR>
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#fde68a" POINT-SIZE="10">category = 1 - Π(1 - finding)</FONT></TD></TR>
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#fef3c7" POINT-SIZE="10">score = clamp(max(critical_floor, S_max + Δ_chain + Δ_ML), 0, 1)</FONT></TD></TR>
+            </TABLE>>
+        ];
+
+        policy_gate [
+            fillcolor="#292524",
+            color="#fbbf24",
+            shape=diamond,
+            label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="2">
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#fbbf24" POINT-SIZE="11"><B>Risk &gt;= 0.70<BR/>OR Critical Exploit?</B></FONT></TD></TR>
+            </TABLE>>
+        ];
+
+        verdict_allow [
+            fillcolor="#064e3b",
+            color="#10b981",
+            penwidth="2.5",
+            label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="3">
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#34d399" POINT-SIZE="14"><B>✅ VERDICT: ALLOW</B></FONT></TD></TR>
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#d1fae5" POINT-SIZE="10">Risk Score: 0.00 &nbsp;|&nbsp; Clean Pass</FONT></TD></TR>
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#a7f3d0" POINT-SIZE="9">Agent Wrapper Executes Code Safely</FONT></TD></TR>
+            </TABLE>>
+        ];
+
+        verdict_block [
+            fillcolor="#7f1d1d",
+            color="#ef4444",
+            penwidth="2.5",
+            label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="3">
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#f87171" POINT-SIZE="14"><B>🛑 VERDICT: BLOCK</B></FONT></TD></TR>
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#fee2e2" POINT-SIZE="10">Risk Score: 0.70 - 1.00</FONT></TD></TR>
+                <TR><TD ALIGN="CENTER"><FONT COLOR="#fca5a5" POINT-SIZE="9">Returns: vulnerable_lines, categories, remediation</FONT></TD></TR>
+            </TABLE>>
+        ];
+    }
+
+    // AUDIT & OUTPUT
+    audit_log [
+        fillcolor="#18181b",
+        color="#71717a",
+        label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="3">
+            <TR><TD ALIGN="CENTER"><FONT COLOR="#e4e4e7" POINT-SIZE="11"><B>🔒 Privacy-Preserving Async Audit Log</B></FONT></TD></TR>
+            <TR><TD ALIGN="CENTER"><FONT COLOR="#a1a1aa" POINT-SIZE="9">Stores SHA-256 code hash, verdict, latency, metadata</FONT></TD></TR>
+            <TR><TD ALIGN="CENTER"><FONT COLOR="#71717a" POINT-SIZE="9">Raw user source code is NEVER persisted</FONT></TD></TR>
+        </TABLE>>
+    ];
+
+    // CONNECTIONS
+    entry -> validator;
+    validator -> timeout_block [label="  &gt; 25 ms or &gt; 64 KiB", color="#ef4444", fontcolor="#f87171"];
+    validator -> lru_cache [label="  Valid payload", color="#38bdf8", fontcolor="#93c5fd"];
+    
+    lru_cache -> cache_hit [label="  Cache HIT (< 0.5ms)", color="#10b981", fontcolor="#34d399"];
+    lru_cache -> lexer [label="  Cache MISS", color="#c084fc", fontcolor="#d8b4fe"];
+    
+    // Layer 1 flow
+    lexer -> taint_engine;
+    taint_engine -> matrix_9;
+    
+    // Layer 2 parallel flow
+    lru_cache -> ml_classifier [label="  Parallel Feature Vector", style=dashed, color="#4ade80", fontcolor="#86efac"];
+    
+    // Merging into Layer 3
+    matrix_9 -> noisy_or [label="  Rule findings (weights + confidence)", color="#38bdf8", fontcolor="#7dd3fc"];
+    ml_classifier -> noisy_or [label="  Bounded ML probability", color="#4ade80", fontcolor="#86efac"];
+    
+    noisy_or -> policy_gate;
+    policy_gate -> verdict_allow [label="  NO (Score < 0.70)", color="#10b981", fontcolor="#34d399"];
+    policy_gate -> verdict_block [label="  YES (Score >= 0.70)", color="#ef4444", fontcolor="#f87171"];
+
+    verdict_allow -> lru_cache [label="  Store in cache", style=dotted, color="#a855f7"];
+    verdict_block -> lru_cache [label="  Store in cache", style=dotted, color="#a855f7"];
+    
+    verdict_allow -> audit_log [color="#52525b"];
+    verdict_block -> audit_log [color="#52525b"];
+    cache_hit -> audit_log [color="#52525b"];
+}
