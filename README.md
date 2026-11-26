@@ -217,9 +217,6 @@ index if tampered. Feedback is stored as metadata plus a code hash.
 - The public dev sample is 42 snippets; it does not establish generalisation.
 - Non-Python analyzers are lexical approximations, not full parsers.
 - The classical ML model (99.4 KB) is trained locally on dev samples and paired fixtures for CPU inference. No heavy multi-billion parameter foundation SLM is run inline, ensuring sub-5ms latency and zero GPU requirements.
-- The organizer controlled execution pair is unavailable; placeholders are used.
-- Azure/Supabase deployment is not configured; the app runs locally and in the
-  provided container. No hosted-CI result is claimed.
 - Network egress blocking for the executor is a runtime/container responsibility;
   the wrapper enforces timeout, rlimits and a scrubbed environment.
 
